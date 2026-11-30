@@ -1,0 +1,1186 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Decision Tree Hyperparameters Explorer</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    body.theme-light {
+      --ui-bg: #f8fafc;
+      --ui-card: #ffffff;
+      --ui-sub: #f8fafc;
+      --ui-chip: #f1f5f9;
+      --ui-border: #e2e8f0;
+      --ui-border-strong: #cbd5e1;
+      --ui-text: #0f172a;
+      --ui-muted: #475569;
+      --ui-subtle: #64748b;
+      --ui-scroll: #cbd5e1;
+      --b-pure-fg: #15803d; --b-pure-bg: #ecfdf5; --b-pure-bd: #86efac;
+      --b-depth-fg: #b45309; --b-depth-bg: #fffbeb; --b-depth-bd: #fcd34d;
+      --b-split-fg: #1d4ed8; --b-split-bg: #eff6ff; --b-split-bd: #93c5fd;
+      --b-leaf-fg: #b91c1c; --b-leaf-bg: #fef2f2; --b-leaf-bd: #fca5a5;
+      --b-maxl-fg: #6d28d9; --b-maxl-bg: #f5f3ff; --b-maxl-bd: #c4b5fd;
+      --pass-fg: #1d4ed8; --pass-bg: #eff6ff; --pass-bd: #bfdbfe;
+      --fail-fg: #c2410c; --fail-bg: #fff7ed; --fail-bd: #fed7aa;
+    }
+    body.theme-dark {
+      --ui-bg: #0b1120;
+      --ui-card: #111827;
+      --ui-sub: #1e293b;
+      --ui-chip: #1e293b;
+      --ui-border: #1f2937;
+      --ui-border-strong: #334155;
+      --ui-text: #f1f5f9;
+      --ui-muted: #cbd5e1;
+      --ui-subtle: #94a3b8;
+      --ui-scroll: #475569;
+      --b-pure-fg: #4ade80; --b-pure-bg: rgba(22, 163, 74, 0.16); --b-pure-bd: rgba(74, 222, 128, 0.4);
+      --b-depth-fg: #fbbf24; --b-depth-bg: rgba(217, 119, 6, 0.16); --b-depth-bd: rgba(251, 191, 36, 0.4);
+      --b-split-fg: #60a5fa; --b-split-bg: rgba(37, 99, 235, 0.18); --b-split-bd: rgba(96, 165, 250, 0.4);
+      --b-leaf-fg: #f87171; --b-leaf-bg: rgba(220, 38, 38, 0.16); --b-leaf-bd: rgba(248, 113, 113, 0.4);
+      --b-maxl-fg: #a78bfa; --b-maxl-bg: rgba(124, 58, 237, 0.18); --b-maxl-bd: rgba(167, 139, 250, 0.4);
+      --pass-fg: #60a5fa; --pass-bg: rgba(37, 99, 235, 0.18); --pass-bd: rgba(96, 165, 250, 0.4);
+      --fail-fg: #fb923c; --fail-bg: rgba(234, 88, 12, 0.18); --fail-bd: rgba(251, 146, 60, 0.4);
+    }
+    input[type="range"] {
+      cursor: pointer;
+    }
+    .tree-scroll::-webkit-scrollbar {
+      width: 8px;
+      height: 8px;
+    }
+    .tree-scroll::-webkit-scrollbar-thumb {
+      background: var(--ui-scroll);
+      border-radius: 9999px;
+    }
+    .node-card {
+      transition: transform 140ms ease, opacity 140ms ease;
+    }
+    .node-card:hover {
+      cursor: pointer;
+    }
+  </style>
+</head>
+<body class="theme-light bg-[var(--ui-bg)] text-[var(--ui-text)] antialiased min-h-screen p-4 md:p-5 transition-colors duration-150">
+  <div class="max-w-[1440px] mx-auto space-y-4">
+
+    <!-- Header & Presets -->
+    <header class="bg-[var(--ui-card)] border border-[var(--ui-border)] shadow-sm rounded-xl p-4 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
+      <div>
+        <h1 class="text-lg font-semibold tracking-tight text-[var(--ui-text)]">
+          Decision Tree Hyperparameters Explorer
+        </h1>
+      </div>
+
+      <div class="flex flex-wrap items-center gap-2.5">
+        <div class="flex flex-wrap items-center gap-1.5" role="group" aria-label="Hyperparameter Presets">
+          <button data-preset="stump" class="preset-btn text-xs px-2.5 py-1.5 rounded-lg border border-[var(--ui-border-strong)] bg-[var(--ui-sub)] text-[var(--ui-text)] hover:border-blue-500 transition-colors cursor-pointer">
+            Underfit (Stump)
+          </button>
+          <button data-preset="balanced" class="preset-btn text-xs px-2.5 py-1.5 rounded-lg border border-[var(--ui-border-strong)] bg-[var(--ui-sub)] text-[var(--ui-text)] hover:border-blue-500 transition-colors cursor-pointer">
+            Balanced
+          </button>
+          <button data-preset="overfit" class="preset-btn text-xs px-2.5 py-1.5 rounded-lg border border-[var(--ui-border-strong)] bg-[var(--ui-sub)] text-[var(--ui-text)] hover:border-blue-500 transition-colors cursor-pointer">
+            Overfit (No Limits)
+          </button>
+          <button data-preset="leafsafe" class="preset-btn text-xs px-2.5 py-1.5 rounded-lg border border-[var(--ui-border-strong)] bg-[var(--ui-sub)] text-[var(--ui-text)] hover:border-blue-500 transition-colors cursor-pointer">
+            Leaf-Constrained
+          </button>
+        </div>
+
+        <div class="h-5 w-px bg-[var(--ui-border-strong)] hidden sm:block"></div>
+
+        <!-- Theme Switcher -->
+        <div class="inline-flex items-center rounded-lg border border-[var(--ui-border-strong)] bg-[var(--ui-sub)] p-0.5" role="group" aria-label="Color Mode">
+          <button id="theme-light-btn" type="button" class="text-xs px-2.5 py-1 rounded-md font-medium transition-colors cursor-pointer">
+            ☀ White
+          </button>
+          <button id="theme-dark-btn" type="button" class="text-xs px-2.5 py-1 rounded-md font-medium transition-colors cursor-pointer">
+            ☾ Dark
+          </button>
+        </div>
+      </div>
+    </header>
+
+    <!-- Live Summary Bar -->
+    <section class="grid grid-cols-2 md:grid-cols-4 gap-3">
+      <div class="bg-[var(--ui-card)] border border-[var(--ui-border)] shadow-sm rounded-xl px-3.5 py-2.5 flex items-center justify-between">
+        <div>
+          <div class="text-xs text-[var(--ui-subtle)]">Actual Tree Depth</div>
+          <div id="stat-depth" class="text-base font-semibold text-[var(--ui-text)] tabular-nums mt-0.5">3 levels</div>
+        </div>
+        <span id="stat-depth-sub" class="text-xs text-[var(--ui-subtle)] font-mono">max: 3</span>
+      </div>
+
+      <div class="bg-[var(--ui-card)] border border-[var(--ui-border)] shadow-sm rounded-xl px-3.5 py-2.5 flex items-center justify-between">
+        <div>
+          <div class="text-xs text-[var(--ui-subtle)]">Final Leaf Nodes</div>
+          <div id="stat-leaves" class="text-base font-semibold text-[var(--ui-text)] tabular-nums mt-0.5">6 leaves</div>
+        </div>
+        <span id="stat-nodes-sub" class="text-xs text-[var(--ui-subtle)] font-mono">11 total</span>
+      </div>
+
+      <div class="bg-[var(--ui-card)] border border-[var(--ui-border)] shadow-sm rounded-xl px-3.5 py-2.5 flex items-center justify-between">
+        <div>
+          <div class="text-xs text-[var(--ui-subtle)]">Train Accuracy</div>
+          <div id="stat-train-acc" class="text-base font-semibold text-[var(--ui-text)] tabular-nums mt-0.5">90%</div>
+        </div>
+        <span id="stat-train-count" class="text-xs text-[var(--ui-subtle)] font-mono">45/50</span>
+      </div>
+
+      <div class="bg-[var(--ui-card)] border border-[var(--ui-border)] shadow-sm rounded-xl px-3.5 py-2.5 flex items-center justify-between gap-2">
+        <div>
+          <div class="text-xs text-[var(--ui-subtle)]">Test Accuracy</div>
+          <div id="stat-test-acc" class="text-base font-semibold text-[var(--ui-text)] tabular-nums mt-0.5">88%</div>
+        </div>
+        <span id="fit-badge" class="text-xs font-medium px-2 py-0.5 rounded-full border">Balanced Fit</span>
+      </div>
+    </section>
+
+    <!-- Main Workspace -->
+    <div class="grid grid-cols-1 xl:grid-cols-12 gap-4 items-start">
+
+      <!-- Left Column: Hyperparameters -->
+      <div class="xl:col-span-4 space-y-4">
+
+        <!-- Hyperparameter Controls -->
+        <section class="bg-[var(--ui-card)] border border-[var(--ui-border)] shadow-sm rounded-xl p-4 space-y-4">
+          <div class="flex items-center justify-between border-b border-[var(--ui-border)] pb-2.5">
+            <h2 class="text-sm font-semibold text-[var(--ui-text)]">Stopping Rules (Hyperparameters)</h2>
+            <span class="text-xs text-[var(--ui-subtle)]">Live impact counters</span>
+          </div>
+
+          <!-- max_depth -->
+          <div class="space-y-1.5">
+            <div class="flex items-center justify-between gap-2 flex-wrap">
+              <div class="flex items-center gap-2">
+                <code class="text-xs font-semibold px-1.5 py-0.5 rounded bg-[var(--ui-chip)] border border-[var(--ui-border)] text-[var(--ui-text)]">max_depth</code>
+                <span id="blocked-max_depth" class="hidden text-xs px-1.5 py-0.5 rounded-full border"></span>
+              </div>
+              <div class="flex items-center gap-2.5">
+                <label class="flex items-center gap-1.5 text-xs text-[var(--ui-muted)] cursor-pointer">
+                  <input id="max-depth-unlimited" type="checkbox" class="accent-blue-600 rounded cursor-pointer" />
+                  No limit
+                </label>
+                <span id="val-max-depth" class="text-xs font-mono font-semibold text-[var(--ui-text)] tabular-nums min-w-[3.5rem] text-right">4</span>
+              </div>
+            </div>
+            <input id="slider-max-depth" type="range" min="1" max="8" value="4" class="w-full accent-blue-600" />
+            <p class="text-xs text-[var(--ui-muted)]">
+              Maximum number of yes/no question levels from the root down. Lower values keep the tree simple.
+            </p>
+          </div>
+
+          <!-- min_samples_split -->
+          <div class="space-y-1.5 pt-2 border-t border-[var(--ui-border)]">
+            <div class="flex items-center justify-between gap-2 flex-wrap">
+              <div class="flex items-center gap-2">
+                <code class="text-xs font-semibold px-1.5 py-0.5 rounded bg-[var(--ui-chip)] border border-[var(--ui-border)] text-[var(--ui-text)]">min_samples_split</code>
+                <span id="blocked-min_samples_split" class="hidden text-xs px-1.5 py-0.5 rounded-full border"></span>
+              </div>
+              <span id="val-min-split" class="text-xs font-mono font-semibold text-[var(--ui-text)] tabular-nums">6 samples</span>
+            </div>
+            <input id="slider-min-split" type="range" min="2" max="30" value="6" class="w-full accent-blue-600" />
+            <p class="text-xs text-[var(--ui-muted)]">
+              Minimum data points a group must have before it is allowed to split into two smaller groups.
+            </p>
+          </div>
+
+          <!-- min_samples_leaf -->
+          <div class="space-y-1.5 pt-2 border-t border-[var(--ui-border)]">
+            <div class="flex items-center justify-between gap-2 flex-wrap">
+              <div class="flex items-center gap-2">
+                <code class="text-xs font-semibold px-1.5 py-0.5 rounded bg-[var(--ui-chip)] border border-[var(--ui-border)] text-[var(--ui-text)]">min_samples_leaf</code>
+                <span id="blocked-min_samples_leaf" class="hidden text-xs px-1.5 py-0.5 rounded-full border"></span>
+              </div>
+              <span id="val-min-leaf" class="text-xs font-mono font-semibold text-[var(--ui-text)] tabular-nums">2 samples</span>
+            </div>
+            <input id="slider-min-leaf" type="range" min="1" max="20" value="2" class="w-full accent-blue-600" />
+            <p class="text-xs text-[var(--ui-muted)]">
+              Minimum data points every final leaf box must contain. Stops the tree from creating tiny outlier boxes.
+            </p>
+          </div>
+
+          <!-- max_leaf_nodes -->
+          <div class="space-y-1.5 pt-2 border-t border-[var(--ui-border)]">
+            <div class="flex items-center justify-between gap-2 flex-wrap">
+              <div class="flex items-center gap-2">
+                <code class="text-xs font-semibold px-1.5 py-0.5 rounded bg-[var(--ui-chip)] border border-[var(--ui-border)] text-[var(--ui-text)]">max_leaf_nodes</code>
+                <span id="blocked-max_leaf_nodes" class="hidden text-xs px-1.5 py-0.5 rounded-full border"></span>
+              </div>
+              <div class="flex items-center gap-2.5">
+                <label class="flex items-center gap-1.5 text-xs text-[var(--ui-muted)] cursor-pointer">
+                  <input id="max-leaves-unlimited" type="checkbox" class="accent-blue-600 rounded cursor-pointer" />
+                  No limit
+                </label>
+                <span id="val-max-leaves" class="text-xs font-mono font-semibold text-[var(--ui-text)] tabular-nums min-w-[4.5rem] text-right">8 leaves</span>
+              </div>
+            </div>
+            <input id="slider-max-leaves" type="range" min="2" max="24" value="8" class="w-full accent-blue-600" />
+            <p class="text-xs text-[var(--ui-muted)]">
+              Total budget of final leaf regions across the entire tree. Only the strongest splits are kept.
+            </p>
+          </div>
+        </section>
+
+        <!-- Dataset Explanation Card -->
+        <section class="bg-[var(--ui-card)] border border-[var(--ui-border)] shadow-sm rounded-xl p-4 space-y-3">
+          <div class="flex items-center justify-between border-b border-[var(--ui-border)] pb-2.5">
+            <h2 class="text-sm font-semibold text-[var(--ui-text)]">About the Data (Exam Result)</h2>
+            <span class="text-xs text-[var(--ui-subtle)] font-mono">70 train · 35 test</span>
+          </div>
+
+          <p class="text-xs text-[var(--ui-muted)]">
+            Each row is one student. The tree learns yes/no questions from these <span class="font-medium text-[var(--ui-text)]">3 features</span> to predict <span class="font-medium" style="color:var(--pass-fg)">Pass</span> or <span class="font-medium" style="color:var(--fail-fg)">Fail</span>:
+          </p>
+
+          <div class="grid grid-cols-1 gap-1.5 text-xs">
+            <div class="flex items-center justify-between px-2.5 py-1.5 rounded-lg bg-[var(--ui-sub)] border border-[var(--ui-border)]">
+              <span class="font-medium text-[var(--ui-text)]">Study Hours</span>
+              <span class="text-[var(--ui-muted)]">Daily study time (0.5 – 10.0 hrs)</span>
+            </div>
+            <div class="flex items-center justify-between px-2.5 py-1.5 rounded-lg bg-[var(--ui-sub)] border border-[var(--ui-border)]">
+              <span class="font-medium text-[var(--ui-text)]">Sleep Hours</span>
+              <span class="text-[var(--ui-muted)]">Nightly sleep (4.0 – 9.0 hrs)</span>
+            </div>
+            <div class="flex items-center justify-between px-2.5 py-1.5 rounded-lg bg-[var(--ui-sub)] border border-[var(--ui-border)]">
+              <span class="font-medium text-[var(--ui-text)]">Attendance %</span>
+              <span class="text-[var(--ui-muted)]">Classes attended (45% – 100%)</span>
+            </div>
+          </div>
+
+          <div class="space-y-1.5 pt-1">
+            <div class="text-xs font-medium text-[var(--ui-muted)]">Example Students (Sample Rows)</div>
+            <div class="overflow-hidden rounded-lg border border-[var(--ui-border)]">
+              <table class="w-full text-xs text-left">
+                <thead class="bg-[var(--ui-sub)] text-[var(--ui-muted)] border-b border-[var(--ui-border)]">
+                  <tr>
+                    <th class="px-2.5 py-1.5 font-medium">Study</th>
+                    <th class="px-2.5 py-1.5 font-medium">Sleep</th>
+                    <th class="px-2.5 py-1.5 font-medium">Attendance</th>
+                    <th class="px-2.5 py-1.5 font-medium text-right">Result</th>
+                  </tr>
+                </thead>
+                <tbody id="sample-rows-body" class="divide-y divide-[var(--ui-border)] bg-[var(--ui-card)]"></tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+
+      </div>
+
+      <!-- Right Column: Interactive Decision Tree Diagram -->
+      <section class="xl:col-span-8 bg-[var(--ui-card)] border border-[var(--ui-border)] shadow-sm rounded-xl p-4 flex flex-col gap-3">
+        <div class="flex items-center justify-between gap-3 flex-wrap border-b border-[var(--ui-border)] pb-3">
+          <div>
+            <h2 class="text-sm font-semibold text-[var(--ui-text)]">Decision Tree Flow</h2>
+            <p class="text-xs text-[var(--ui-muted)]">
+              Hover or click any node to trace its path from the root and inspect why leaves stopped growing.
+            </p>
+          </div>
+          <div class="flex items-center gap-3 flex-wrap">
+            <div class="flex items-center gap-3 text-xs text-[var(--ui-muted)]">
+              <span class="flex items-center gap-1.5">
+                <span class="w-2.5 h-2.5 rounded-full inline-block bg-blue-600"></span>
+                <span id="legend-c1-name">Pass</span>
+              </span>
+              <span class="flex items-center gap-1.5">
+                <span class="w-2.5 h-2.5 rounded-full inline-block bg-orange-600"></span>
+                <span id="legend-c0-name">Fail</span>
+              </span>
+            </div>
+            <div class="flex items-center gap-1.5">
+              <button id="zoom-out-btn" class="text-xs px-2.5 py-1 rounded-lg border border-[var(--ui-border-strong)] bg-[var(--ui-sub)] text-[var(--ui-text)] hover:border-blue-500 cursor-pointer" title="Zoom out">−</button>
+              <button id="zoom-fit-btn" class="text-xs px-2.5 py-1 rounded-lg border border-[var(--ui-border-strong)] bg-[var(--ui-sub)] text-[var(--ui-text)] hover:border-blue-500 cursor-pointer">Fit</button>
+              <button id="zoom-in-btn" class="text-xs px-2.5 py-1 rounded-lg border border-[var(--ui-border-strong)] bg-[var(--ui-sub)] text-[var(--ui-text)] hover:border-blue-500 cursor-pointer" title="Zoom in">+</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Stop Reason Legend -->
+        <div class="flex flex-wrap items-center gap-2 text-xs">
+          <span class="text-[var(--ui-muted)] mr-1">Leaf stop reasons:</span>
+          <span class="px-2 py-0.5 rounded-full border font-medium" style="color:var(--b-pure-fg); background-color:var(--b-pure-bg); border-color:var(--b-pure-bd)">Pure group</span>
+          <span class="px-2 py-0.5 rounded-full border font-medium" style="color:var(--b-depth-fg); background-color:var(--b-depth-bg); border-color:var(--b-depth-bd)">max_depth</span>
+          <span class="px-2 py-0.5 rounded-full border font-medium" style="color:var(--b-split-fg); background-color:var(--b-split-bg); border-color:var(--b-split-bd)">min_samples_split</span>
+          <span class="px-2 py-0.5 rounded-full border font-medium" style="color:var(--b-leaf-fg); background-color:var(--b-leaf-bg); border-color:var(--b-leaf-bd)">min_samples_leaf</span>
+          <span class="px-2 py-0.5 rounded-full border font-medium" style="color:var(--b-maxl-fg); background-color:var(--b-maxl-bg); border-color:var(--b-maxl-bd)">max_leaf_nodes</span>
+        </div>
+
+        <!-- SVG Tree Canvas -->
+        <div id="tree-viewport" class="tree-scroll w-full overflow-auto rounded-lg border border-[var(--ui-border)] bg-[var(--ui-sub)] min-h-[380px] max-h-[500px] relative">
+          <svg id="tree-svg" class="block select-none"></svg>
+        </div>
+
+        <!-- Node Inspector Bar -->
+        <div id="node-inspector" class="bg-[var(--ui-sub)] border border-[var(--ui-border)] rounded-lg p-3 text-xs flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
+          <div class="text-[var(--ui-muted)]">
+            <span class="font-medium text-[var(--ui-text)]">Node Inspector:</span>
+            Hover or click any node in the tree to see a plain-English explanation of its rule or stopping reason.
+          </div>
+        </div>
+      </section>
+
+    </div>
+  </div>
+
+  <script>
+    // =========================================================================
+    // 1. Deterministic Seeded PRNG & Datasets (0..10 feature scales)
+    // =========================================================================
+    function createRng(seed) {
+      let s = seed >>> 0;
+      return function () {
+        s = (1664525 * s + 1013904223) >>> 0;
+        return s / 4294967296;
+      };
+    }
+
+    function randNormal(rng) {
+      const u1 = Math.max(1e-7, rng());
+      const u2 = rng();
+      return Math.sqrt(-2 * Math.log(u1)) * Math.cos(2 * Math.PI * u2);
+    }
+
+    function clamp(v, lo, hi) {
+      return Math.max(lo, Math.min(hi, v));
+    }
+
+    const DATASETS = {
+      exam: {
+        name: "Exam Result",
+        features: ["Study Hours", "Sleep Hours", "Attendance %"],
+        classes: ["Fail", "Pass"],
+        build() {
+          const rng = createRng(1481);
+          const train = [];
+          const test = [];
+          const makePoint = (isTest) => {
+            const study = Math.round((0.5 + rng() * 9.5) * 10) / 10;
+            const sleep = Math.round((4.0 + rng() * 5.0) * 10) / 10;
+            const attendance = Math.round(45 + rng() * 55);
+
+            let score =
+              0.35 * (study - 5.2) +
+              0.32 * (sleep - 6.4) +
+              0.038 * (attendance - 72) +
+              randNormal(rng) * 0.45;
+
+            let label = score >= 0 ? 1 : 0;
+            if (!isTest && rng() < 0.12) label = 1 - label;
+            if (isTest && rng() < 0.10) label = 1 - label;
+            return {
+              features: [study, sleep, attendance],
+              label
+            };
+          };
+          for (let i = 0; i < 70; i++) train.push(makePoint(false));
+          for (let i = 0; i < 35; i++) test.push(makePoint(true));
+          return { train, test };
+        }
+      }
+    };
+
+    // =========================================================================
+    // 2. Application State
+    // =========================================================================
+    const state = {
+      datasetKey: "exam",
+      trainData: [],
+      testData: [],
+      params: {
+        maxDepth: 4,            // number or Infinity
+        minSamplesSplit: 6,
+        minSamplesLeaf: 2,
+        maxLeafNodes: 8         // number or Infinity
+      },
+      hoverNodeId: null,
+      pinnedNodeId: null,
+      zoom: 1,
+      tree: null
+    };
+
+    // =========================================================================
+    // 3. Decision Tree Builder (CART Best-First, Exact Hyperparameter Semantics)
+    //    Note: Impurity calculation is purely internal; never exposed as math.
+    // =========================================================================
+    function gini(c0, c1) {
+      const n = c0 + c1;
+      if (n === 0) return 0;
+      const p0 = c0 / n;
+      const p1 = c1 / n;
+      return 1 - (p0 * p0 + p1 * p1);
+    }
+
+    function countClasses(indices, data) {
+      let c0 = 0, c1 = 0;
+      for (const idx of indices) {
+        if (data[idx].label === 0) c0++;
+        else c1++;
+      }
+      return [c0, c1];
+    }
+
+    function findBestSplit(indices, data, numFeatures, minSamplesLeaf) {
+      const n = indices.length;
+      const [c0, c1] = countClasses(indices, data);
+      const parentGini = gini(c0, c1);
+      let best = null;
+
+      for (let feature = 0; feature < numFeatures; feature++) {
+        const sorted = indices.slice().sort((a, b) => data[a].features[feature] - data[b].features[feature]);
+
+        let left0 = 0, left1 = 0;
+        for (let i = 0; i < n - 1; i++) {
+          const idx = sorted[i];
+          const nextIdx = sorted[i + 1];
+          if (data[idx].label === 0) left0++;
+          else left1++;
+
+          const vCurr = data[idx].features[feature];
+          const vNext = data[nextIdx].features[feature];
+          if (Math.abs(vNext - vCurr) < 1e-9) continue;
+
+          const leftN = i + 1;
+          const rightN = n - leftN;
+          if (leftN < minSamplesLeaf || rightN < minSamplesLeaf) continue;
+
+          const right0 = c0 - left0;
+          const right1 = c1 - left1;
+          const weightedGini = (leftN / n) * gini(left0, left1) + (rightN / n) * gini(right0, right1);
+          const gain = parentGini - weightedGini;
+
+          if (gain > 1e-9 && (!best || gain > best.gain)) {
+            best = {
+              feature,
+              threshold: +((vCurr + vNext) / 2).toFixed(1),
+              gain,
+              leftIndices: sorted.slice(0, leftN),
+              rightIndices: sorted.slice(leftN)
+            };
+          }
+        }
+      }
+      return best;
+    }
+
+    function buildTree(data, params) {
+      let nextId = 1;
+      const numFeatures = data.length > 0 ? data[0].features.length : 0;
+
+      function makeNode(indices, depth) {
+        const counts = countClasses(indices, data);
+        const n = indices.length;
+        const prediction = counts[1] >= counts[0] ? 1 : 0;
+        const node = {
+          id: nextId++,
+          depth,
+          indices,
+          counts,
+          n,
+          prediction,
+          isLeaf: true,
+          feature: null,
+          threshold: null,
+          left: null,
+          right: null,
+          stopReason: null,
+          candidate: null
+        };
+
+        if (counts[0] === 0 || counts[1] === 0) {
+          node.stopReason = "pure";
+        } else if (depth >= params.maxDepth) {
+          node.stopReason = "max_depth";
+        } else if (n < params.minSamplesSplit) {
+          node.stopReason = "min_samples_split";
+        } else {
+          const split = findBestSplit(indices, data, numFeatures, params.minSamplesLeaf);
+          if (!split) {
+            node.stopReason = "min_samples_leaf";
+          } else {
+            node.candidate = split;
+          }
+        }
+        return node;
+      }
+
+      const root = makeNode(data.map((_, i) => i), 0);
+
+      let leaves = [root];
+      while (leaves.length < params.maxLeafNodes) {
+        // Pick the splittable leaf with highest impurity reduction
+        let bestLeafIdx = -1;
+        let bestGain = -1;
+        for (let i = 0; i < leaves.length; i++) {
+          const cand = leaves[i].candidate;
+          if (cand && cand.gain > bestGain) {
+            bestGain = cand.gain;
+            bestLeafIdx = i;
+          }
+        }
+        if (bestLeafIdx === -1) break;
+
+        const parent = leaves[bestLeafIdx];
+        const cand = parent.candidate;
+        parent.isLeaf = false;
+        parent.feature = cand.feature;
+        parent.threshold = cand.threshold;
+        parent.stopReason = null;
+
+        parent.left = makeNode(cand.leftIndices, parent.depth + 1);
+        parent.right = makeNode(cand.rightIndices, parent.depth + 1);
+        parent.candidate = null;
+
+        leaves.splice(bestLeafIdx, 1, parent.left, parent.right);
+      }
+
+      // Any remaining leaf that still has a valid candidate split was stopped by max_leaf_nodes
+      for (const leaf of leaves) {
+        if (leaf.candidate) {
+          leaf.stopReason = "max_leaf_nodes";
+          leaf.candidate = null;
+        }
+      }
+
+      // Collect summary stats & maps
+      const nodesById = new Map();
+      const allNodes = [];
+      let actualDepth = 0;
+      const blocked = {
+        max_depth: 0,
+        min_samples_split: 0,
+        min_samples_leaf: 0,
+        max_leaf_nodes: 0
+      };
+
+      function walk(node) {
+        nodesById.set(node.id, node);
+        allNodes.push(node);
+        if (node.depth > actualDepth) actualDepth = node.depth;
+        if (node.isLeaf && node.stopReason && blocked[node.stopReason] !== undefined) {
+          blocked[node.stopReason]++;
+        }
+        if (node.left) walk(node.left);
+        if (node.right) walk(node.right);
+      }
+      walk(root);
+
+      return { root, leaves, allNodes, nodesById, actualDepth, blocked };
+    }
+
+    function predictPoint(root, features) {
+      let curr = root;
+      const path = [curr];
+      const steps = [];
+      while (!curr.isLeaf) {
+        const val = features[curr.feature];
+        const goLeft = val <= curr.threshold;
+        steps.push({
+          node: curr,
+          goLeft,
+          val
+        });
+        curr = goLeft ? curr.left : curr.right;
+        path.push(curr);
+      }
+      return { leaf: curr, path, steps };
+    }
+
+    function computeAccuracy(root, points) {
+      if (points.length === 0) return { correct: 0, total: 0, pct: 0 };
+      let correct = 0;
+      for (const p of points) {
+        const { leaf } = predictPoint(root, p.features);
+        if (leaf.prediction === p.label) correct++;
+      }
+      return {
+        correct,
+        total: points.length,
+        pct: Math.round((correct / points.length) * 100)
+      };
+    }
+
+    // =========================================================================
+    // 4. Interactive SVG Tree Diagram
+    // =========================================================================
+    const NODE_W = 142;
+    const NODE_H = 60;
+    const H_GAP = 14;
+    const V_GAP = 34;
+    const SVG_PAD = 16;
+
+    function layoutTree(root) {
+      let leafCursor = 0;
+      const positions = new Map();
+
+      function assign(node) {
+        if (node.isLeaf) {
+          const x = leafCursor * (NODE_W + H_GAP) + NODE_W / 2;
+          leafCursor++;
+          const y = node.depth * (NODE_H + V_GAP) + NODE_H / 2;
+          positions.set(node.id, { x, y });
+          return x;
+        }
+        const lx = assign(node.left);
+        const rx = assign(node.right);
+        const x = (lx + rx) / 2;
+        const y = node.depth * (NODE_H + V_GAP) + NODE_H / 2;
+        positions.set(node.id, { x, y });
+        return x;
+      }
+
+      assign(root);
+      const totalWidth = Math.max(NODE_W, leafCursor * (NODE_W + H_GAP) - H_GAP) + SVG_PAD * 2;
+      const totalHeight = (state.tree.actualDepth + 1) * NODE_H + state.tree.actualDepth * V_GAP + SVG_PAD * 2;
+
+      return { positions, totalWidth, totalHeight };
+    }
+
+    function stopReasonMeta(reason) {
+      switch (reason) {
+        case "pure":
+          return { label: "Pure group", color: "var(--b-pure-fg)", bg: "var(--b-pure-bg)", border: "var(--b-pure-bd)" };
+        case "max_depth":
+          return { label: "max_depth", color: "var(--b-depth-fg)", bg: "var(--b-depth-bg)", border: "var(--b-depth-bd)" };
+        case "min_samples_split":
+          return { label: "min_samples_split", color: "var(--b-split-fg)", bg: "var(--b-split-bg)", border: "var(--b-split-bd)" };
+        case "min_samples_leaf":
+          return { label: "min_samples_leaf", color: "var(--b-leaf-fg)", bg: "var(--b-leaf-bg)", border: "var(--b-leaf-bd)" };
+        case "max_leaf_nodes":
+          return { label: "max_leaf_nodes", color: "var(--b-maxl-fg)", bg: "var(--b-maxl-bg)", border: "var(--b-maxl-bd)" };
+        default:
+          return { label: "Leaf", color: "var(--ui-muted)", bg: "var(--ui-sub)", border: "var(--ui-border-strong)" };
+      }
+    }
+
+    function renderTreeSvg() {
+      const svg = document.getElementById("tree-svg");
+      const viewport = document.getElementById("tree-viewport");
+      const ds = DATASETS[state.datasetKey];
+      const tree = state.tree;
+      const { positions, totalWidth, totalHeight } = layoutTree(tree.root);
+
+      // Compute active highlighted path from hovered or pinned node
+      const highlightedNodeIds = new Set();
+      const focusId = state.hoverNodeId || state.pinnedNodeId;
+      if (focusId) {
+        function markPath(node) {
+          if (node.id === focusId) {
+            highlightedNodeIds.add(node.id);
+            return true;
+          }
+          const inL = node.left && markPath(node.left);
+          const inR = node.right && markPath(node.right);
+          if (inL || inR) {
+            highlightedNodeIds.add(node.id);
+            return true;
+          }
+          return false;
+        }
+        markPath(tree.root);
+      }
+
+      const hasHighlight = highlightedNodeIds.size > 0;
+      const vw = Math.max(viewport.clientWidth - 4, 300);
+      const vh = Math.max(viewport.clientHeight - 4, 360);
+      const fitScale = Math.max(0.55, Math.min(1, vw / totalWidth, vh / totalHeight));
+      const scale = fitScale * state.zoom;
+
+      svg.setAttribute("viewBox", `0 0 ${totalWidth} ${totalHeight}`);
+      svg.style.width = `${Math.round(totalWidth * scale)}px`;
+      svg.style.height = `${Math.round(totalHeight * scale)}px`;
+
+      const ns = "http://www.w3.org/2000/svg";
+      svg.innerHTML = "";
+
+      const rootG = document.createElementNS(ns, "g");
+      rootG.setAttribute("transform", `translate(${SVG_PAD}, ${SVG_PAD})`);
+      svg.appendChild(rootG);
+
+      // 1. Edges
+      for (const node of tree.allNodes) {
+        if (node.isLeaf) continue;
+        const pPos = positions.get(node.id);
+        const children = [
+          { child: node.left, label: "Yes (≤)" },
+          { child: node.right, label: "No (>)" }
+        ];
+
+        for (const { child, label } of children) {
+          const cPos = positions.get(child.id);
+          const x1 = pPos.x;
+          const y1 = pPos.y + NODE_H / 2;
+          const x2 = cPos.x;
+          const y2 = cPos.y - NODE_H / 2;
+          const midY = (y1 + y2) / 2;
+
+          const edgeActive = highlightedNodeIds.has(node.id) && highlightedNodeIds.has(child.id);
+          const path = document.createElementNS(ns, "path");
+          path.setAttribute("d", `M ${x1} ${y1} C ${x1} ${midY}, ${x2} ${midY}, ${x2} ${y2}`);
+          path.setAttribute("fill", "none");
+          path.setAttribute("stroke", edgeActive ? "#3b82f6" : "var(--ui-border-strong)");
+          path.setAttribute("stroke-width", edgeActive ? "2.6" : "1.6");
+          if (hasHighlight && !edgeActive) path.setAttribute("opacity", "0.3");
+          rootG.appendChild(path);
+
+          // Branch label
+          const tx = (x1 + x2) / 2 + (child === node.left ? -18 : 18);
+          const ty = midY - 2;
+          const txt = document.createElementNS(ns, "text");
+          txt.setAttribute("x", tx);
+          txt.setAttribute("y", ty);
+          txt.setAttribute("text-anchor", "middle");
+          txt.setAttribute("font-size", "10");
+          txt.setAttribute("fill", edgeActive ? "var(--ui-text)" : "var(--ui-subtle)");
+          if (hasHighlight && !edgeActive) txt.setAttribute("opacity", "0.35");
+          txt.textContent = label;
+          rootG.appendChild(txt);
+        }
+      }
+
+      // 2. Nodes
+      for (const node of tree.allNodes) {
+        const pos = positions.get(node.id);
+        const x = pos.x - NODE_W / 2;
+        const y = pos.y - NODE_H / 2;
+        const isActive = highlightedNodeIds.has(node.id);
+        const isSelected = state.pinnedNodeId === node.id || state.hoverNodeId === node.id;
+
+        const g = document.createElementNS(ns, "g");
+        g.setAttribute("class", "node-card");
+        g.setAttribute("transform", `translate(${x}, ${y})`);
+        if (hasHighlight && !isActive) g.setAttribute("opacity", "0.42");
+
+        // Card Rect
+        const rect = document.createElementNS(ns, "rect");
+        rect.setAttribute("width", NODE_W);
+        rect.setAttribute("height", NODE_H);
+        rect.setAttribute("rx", "9");
+        rect.setAttribute("fill", "var(--ui-card)");
+        rect.setAttribute("stroke", isSelected || isActive ? "#3b82f6" : "var(--ui-border-strong)");
+        rect.setAttribute("stroke-width", isSelected ? "2.4" : isActive ? "2" : "1.2");
+        g.appendChild(rect);
+
+        // Top Class Ratio Bar (Class 1 vs Class 0)
+        const barW = NODE_W - 14;
+        const barH = 4;
+        const r1 = node.n > 0 ? node.counts[1] / node.n : 0.5;
+        const barBg = document.createElementNS(ns, "rect");
+        barBg.setAttribute("x", 7);
+        barBg.setAttribute("y", 6);
+        barBg.setAttribute("width", barW);
+        barBg.setAttribute("height", barH);
+        barBg.setAttribute("rx", "2");
+        barBg.setAttribute("fill", "#ea580c");
+        g.appendChild(barBg);
+
+        if (r1 > 0) {
+          const barFg = document.createElementNS(ns, "rect");
+          barFg.setAttribute("x", 7);
+          barFg.setAttribute("y", 6);
+          barFg.setAttribute("width", Math.max(2, barW * r1));
+          barFg.setAttribute("height", barH);
+          barFg.setAttribute("rx", "2");
+          barFg.setAttribute("fill", "#2563eb");
+          g.appendChild(barFg);
+        }
+
+        // Main Title (Question or Leaf Prediction)
+        const title = document.createElementNS(ns, "text");
+        title.setAttribute("x", NODE_W / 2);
+        title.setAttribute("y", 23);
+        title.setAttribute("text-anchor", "middle");
+        title.setAttribute("font-size", "11");
+        title.setAttribute("font-weight", "600");
+        title.setAttribute("fill", "var(--ui-text)");
+
+        if (!node.isLeaf) {
+          const fname = ds.features[node.feature].replace(/\s*\(.*\)/, "");
+          title.textContent = `${fname} ≤ ${node.threshold}`;
+        } else {
+          const predName = ds.classes[node.prediction];
+          const maj = Math.max(node.counts[0], node.counts[1]);
+          const conf = Math.round((maj / node.n) * 100);
+          title.textContent = `Predict: ${predName} (${conf}%)`;
+        }
+        g.appendChild(title);
+
+        // Sample Breakdown
+        const sub = document.createElementNS(ns, "text");
+        sub.setAttribute("x", NODE_W / 2);
+        sub.setAttribute("y", 36);
+        sub.setAttribute("text-anchor", "middle");
+        sub.setAttribute("font-size", "10");
+        sub.setAttribute("fill", "var(--ui-muted)");
+        sub.textContent = `n=${node.n} · ${node.counts[1]} ${ds.classes[1]} / ${node.counts[0]} ${ds.classes[0]}`;
+        g.appendChild(sub);
+
+        // Bottom Badge (Depth for internal, Stop Reason for leaf)
+        if (node.isLeaf) {
+          const meta = stopReasonMeta(node.stopReason);
+          const pillW = NODE_W - 18;
+          const pill = document.createElementNS(ns, "rect");
+          pill.setAttribute("x", 9);
+          pill.setAttribute("y", 42);
+          pill.setAttribute("width", pillW);
+          pill.setAttribute("height", 14);
+          pill.setAttribute("rx", "7");
+          pill.setAttribute("fill", meta.bg);
+          pill.setAttribute("stroke", meta.border);
+          pill.setAttribute("stroke-width", "1");
+          g.appendChild(pill);
+
+          const pText = document.createElementNS(ns, "text");
+          pText.setAttribute("x", NODE_W / 2);
+          pText.setAttribute("y", 52);
+          pText.setAttribute("text-anchor", "middle");
+          pText.setAttribute("font-size", "9");
+          pText.setAttribute("font-weight", "600");
+          pText.setAttribute("fill", meta.color);
+          pText.textContent = meta.label;
+          g.appendChild(pText);
+        } else {
+          const dText = document.createElementNS(ns, "text");
+          dText.setAttribute("x", NODE_W / 2);
+          dText.setAttribute("y", 52);
+          dText.setAttribute("text-anchor", "middle");
+          dText.setAttribute("font-size", "9");
+          dText.setAttribute("fill", "var(--ui-subtle)");
+          dText.textContent = `Level ${node.depth} · Split Node`;
+          g.appendChild(dText);
+        }
+
+        // Hover & Click Interactions
+        g.addEventListener("mouseenter", () => {
+          state.hoverNodeId = node.id;
+          updateInspector(node);
+          renderTreeSvg();
+        });
+        g.addEventListener("mouseleave", () => {
+          state.hoverNodeId = null;
+          const pinned = state.pinnedNodeId ? tree.nodesById.get(state.pinnedNodeId) : null;
+          updateInspector(pinned);
+          renderTreeSvg();
+        });
+        g.addEventListener("click", (e) => {
+          e.stopPropagation();
+          state.pinnedNodeId = state.pinnedNodeId === node.id ? null : node.id;
+          const pinned = state.pinnedNodeId ? tree.nodesById.get(state.pinnedNodeId) : null;
+          updateInspector(pinned);
+          renderTreeSvg();
+        });
+
+        rootG.appendChild(g);
+      }
+    }
+
+    // =========================================================================
+    // 7. UI Readouts, Inspector, Path Trace & Fit Diagnosis
+    // =========================================================================
+    function updateInspector(node) {
+      const box = document.getElementById("node-inspector");
+      const ds = DATASETS[state.datasetKey];
+
+      if (!node) {
+        box.innerHTML = `
+          <div class="text-[var(--ui-muted)]">
+            <span class="font-medium text-[var(--ui-text)]">Node Inspector:</span>
+            Hover or click any node in the tree to see a plain-English explanation of its rule or stopping reason.
+          </div>
+        `;
+        return;
+      }
+
+      if (!node.isLeaf) {
+        const fname = ds.features[node.feature];
+        box.innerHTML = `
+          <div class="space-y-0.5">
+            <div class="font-medium text-[var(--ui-text)]">
+              Split Node (Level ${node.depth}) — ${node.n} samples (${node.counts[1]} ${ds.classes[1]}, ${node.counts[0]} ${ds.classes[0]})
+            </div>
+            <div class="text-[var(--ui-muted)]">
+              Asks: <span class="text-[var(--ui-text)] font-medium">Is ${fname} ≤ ${node.threshold}?</span>
+              If Yes, go left (${node.left.n} samples). If No, go right (${node.right.n} samples).
+            </div>
+          </div>
+          <span class="text-xs px-2 py-0.5 rounded-full border border-[var(--ui-border-strong)] bg-[var(--ui-card)] text-[var(--ui-muted)] shrink-0">
+            Click to ${state.pinnedNodeId === node.id ? "unpin" : "pin"}
+          </span>
+        `;
+        return;
+      }
+
+      const predName = ds.classes[node.prediction];
+      let reasonText = "";
+      switch (node.stopReason) {
+        case "pure":
+          reasonText = `All ${node.n} samples in this box already belong to "${predName}", so no more splits are needed.`;
+          break;
+        case "max_depth":
+          reasonText = `Stopped because this leaf reached max_depth (${state.params.maxDepth}), even though it still contains mixed classes.`;
+          break;
+        case "min_samples_split":
+          reasonText = `Stopped because ${node.n} samples is fewer than min_samples_split (${state.params.minSamplesSplit}).`;
+          break;
+        case "min_samples_leaf":
+          reasonText = `Stopped because any split here would create a child leaf with fewer than min_samples_leaf (${state.params.minSamplesLeaf}) samples.`;
+          break;
+        case "max_leaf_nodes":
+          reasonText = `Stopped because the tree reached its budget of max_leaf_nodes (${state.params.maxLeafNodes}).`;
+          break;
+      }
+
+      const meta = stopReasonMeta(node.stopReason);
+      box.innerHTML = `
+        <div class="space-y-0.5">
+          <div class="font-medium text-[var(--ui-text)] flex items-center gap-2 flex-wrap">
+            <span>Leaf Node (Level ${node.depth}) — Predicts "${predName}" (${node.counts[1]} ${ds.classes[1]} vs ${node.counts[0]} ${ds.classes[0]})</span>
+          </div>
+          <div class="text-[var(--ui-muted)]">${reasonText}</div>
+        </div>
+        <span class="text-xs px-2 py-0.5 rounded-full border shrink-0 font-medium" style="color:${meta.color}; border-color:${meta.border}; background-color:${meta.bg}">
+          ${meta.label}
+        </span>
+      `;
+    }
+
+    function updateBlockedBadges() {
+      const blocked = state.tree.blocked;
+      const defs = [
+        { key: "max_depth", color: "var(--b-depth-fg)", border: "var(--b-depth-bd)", bg: "var(--b-depth-bg)" },
+        { key: "min_samples_split", color: "var(--b-split-fg)", border: "var(--b-split-bd)", bg: "var(--b-split-bg)" },
+        { key: "min_samples_leaf", color: "var(--b-leaf-fg)", border: "var(--b-leaf-bd)", bg: "var(--b-leaf-bg)" },
+        { key: "max_leaf_nodes", color: "var(--b-maxl-fg)", border: "var(--b-maxl-bd)", bg: "var(--b-maxl-bg)" }
+      ];
+      for (const d of defs) {
+        const el = document.getElementById(`blocked-${d.key}`);
+        const count = blocked[d.key] || 0;
+        if (count > 0) {
+          el.textContent = `Stopped ${count} ${count === 1 ? "leaf" : "leaves"}`;
+          el.style.color = d.color;
+          el.style.borderColor = d.border;
+          el.style.backgroundColor = d.bg;
+          el.classList.remove("hidden");
+        } else {
+          el.classList.add("hidden");
+        }
+      }
+    }
+
+    function updateStats() {
+      const tree = state.tree;
+      const trainAcc = computeAccuracy(tree.root, state.trainData);
+      const testAcc = computeAccuracy(tree.root, state.testData);
+
+      document.getElementById("stat-depth").textContent = `${tree.actualDepth} ${tree.actualDepth === 1 ? "level" : "levels"}`;
+      document.getElementById("stat-depth-sub").textContent =
+        state.params.maxDepth === Infinity ? "max: ∞" : `max: ${state.params.maxDepth}`;
+
+      document.getElementById("stat-leaves").textContent = `${tree.leaves.length} ${tree.leaves.length === 1 ? "leaf" : "leaves"}`;
+      document.getElementById("stat-nodes-sub").textContent = `${tree.allNodes.length} total`;
+
+      document.getElementById("stat-train-acc").textContent = `${trainAcc.pct}%`;
+      document.getElementById("stat-train-count").textContent = `${trainAcc.correct}/${trainAcc.total}`;
+      document.getElementById("stat-test-acc").textContent = `${testAcc.pct}%`;
+
+      const gap = trainAcc.pct - testAcc.pct;
+      const badge = document.getElementById("fit-badge");
+      if (trainAcc.pct < 76 || tree.leaves.length <= 2) {
+        badge.textContent = "Underfitting";
+        badge.style.color = "var(--b-depth-fg)";
+        badge.style.borderColor = "var(--b-depth-bd)";
+        badge.style.backgroundColor = "var(--b-depth-bg)";
+      } else if (gap >= 11 || (tree.leaves.length >= 13 && gap >= 7)) {
+        badge.textContent = "Overfitting";
+        badge.style.color = "var(--b-leaf-fg)";
+        badge.style.borderColor = "var(--b-leaf-bd)";
+        badge.style.backgroundColor = "var(--b-leaf-bg)";
+      } else {
+        badge.textContent = "Balanced Fit";
+        badge.style.color = "var(--b-pure-fg)";
+        badge.style.borderColor = "var(--b-pure-bd)";
+        badge.style.backgroundColor = "var(--b-pure-bg)";
+      }
+    }
+
+    function updateDatasetLabels() {
+      const ds = DATASETS[state.datasetKey];
+      document.getElementById("legend-c1-name").textContent = ds.classes[1];
+      document.getElementById("legend-c0-name").textContent = ds.classes[0];
+
+      const tbody = document.getElementById("sample-rows-body");
+      if (tbody) {
+        const passes = state.trainData.filter((d) => d.label === 1).slice(0, 2);
+        const fails = state.trainData.filter((d) => d.label === 0).slice(0, 2);
+        const sample = [passes[0], fails[0], passes[1], fails[1]].filter(Boolean);
+        tbody.innerHTML = sample.map((row) => {
+          const isPass = row.label === 1;
+          const style = isPass
+            ? "color:var(--pass-fg); background-color:var(--pass-bg); border-color:var(--pass-bd)"
+            : "color:var(--fail-fg); background-color:var(--fail-bg); border-color:var(--fail-bd)";
+          return `
+            <tr>
+              <td class="px-2.5 py-1.5 font-mono text-[var(--ui-text)]">${row.features[0]} hrs</td>
+              <td class="px-2.5 py-1.5 font-mono text-[var(--ui-text)]">${row.features[1]} hrs</td>
+              <td class="px-2.5 py-1.5 font-mono text-[var(--ui-text)]">${row.features[2]}%</td>
+              <td class="px-2.5 py-1.5 text-right">
+                <span class="px-2 py-0.5 rounded-full border text-xs font-medium" style="${style}">${ds.classes[row.label]}</span>
+              </td>
+            </tr>
+          `;
+        }).join("");
+      }
+    }
+
+    function syncControlUI() {
+      const p = state.params;
+      const maxDepthUnlim = p.maxDepth === Infinity;
+      document.getElementById("max-depth-unlimited").checked = maxDepthUnlim;
+      const depthSlider = document.getElementById("slider-max-depth");
+      depthSlider.disabled = maxDepthUnlim;
+      depthSlider.classList.toggle("opacity-50", maxDepthUnlim);
+      if (!maxDepthUnlim) depthSlider.value = p.maxDepth;
+      document.getElementById("val-max-depth").textContent = maxDepthUnlim ? "Unlimited" : `${p.maxDepth}`;
+
+      document.getElementById("slider-min-split").value = p.minSamplesSplit;
+      document.getElementById("val-min-split").textContent = `${p.minSamplesSplit} samples`;
+
+      document.getElementById("slider-min-leaf").value = p.minSamplesLeaf;
+      document.getElementById("val-min-leaf").textContent = `${p.minSamplesLeaf} ${p.minSamplesLeaf === 1 ? "sample" : "samples"}`;
+
+      const maxLeavesUnlim = p.maxLeafNodes === Infinity;
+      document.getElementById("max-leaves-unlimited").checked = maxLeavesUnlim;
+      const leavesSlider = document.getElementById("slider-max-leaves");
+      leavesSlider.disabled = maxLeavesUnlim;
+      leavesSlider.classList.toggle("opacity-50", maxLeavesUnlim);
+      if (!maxLeavesUnlim) leavesSlider.value = p.maxLeafNodes;
+      document.getElementById("val-max-leaves").textContent = maxLeavesUnlim ? "Unlimited" : `${p.maxLeafNodes} leaves`;
+    }
+
+    function rebuildAndRender() {
+      state.tree = buildTree(state.trainData, state.params);
+      if (state.pinnedNodeId && !state.tree.nodesById.has(state.pinnedNodeId)) {
+        state.pinnedNodeId = null;
+      }
+      updateDatasetLabels();
+      updateStats();
+      updateBlockedBadges();
+      updateInspector(state.pinnedNodeId ? state.tree.nodesById.get(state.pinnedNodeId) : null);
+      renderTreeSvg();
+    }
+
+    function loadDataset(key) {
+      state.datasetKey = key;
+      const built = DATASETS[key].build();
+      state.trainData = built.train;
+      state.testData = built.test;
+      state.hoverNodeId = null;
+      state.pinnedNodeId = null;
+      rebuildAndRender();
+    }
+
+    // =========================================================================
+    // 5. Event Listeners
+    // =========================================================================
+    const PRESETS = {
+      stump: { maxDepth: 1, minSamplesSplit: 2, minSamplesLeaf: 1, maxLeafNodes: Infinity },
+      balanced: { maxDepth: 4, minSamplesSplit: 6, minSamplesLeaf: 2, maxLeafNodes: 8 },
+      overfit: { maxDepth: Infinity, minSamplesSplit: 2, minSamplesLeaf: 1, maxLeafNodes: Infinity },
+      leafsafe: { maxDepth: Infinity, minSamplesSplit: 2, minSamplesLeaf: 6, maxLeafNodes: Infinity }
+    };
+
+    document.querySelectorAll(".preset-btn").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const p = PRESETS[btn.dataset.preset];
+        state.params = { ...p };
+        syncControlUI();
+        rebuildAndRender();
+      });
+    });
+
+    // Sliders & checkboxes
+    document.getElementById("slider-max-depth").addEventListener("input", (e) => {
+      state.params.maxDepth = Number(e.target.value);
+      syncControlUI();
+      rebuildAndRender();
+    });
+    document.getElementById("max-depth-unlimited").addEventListener("change", (e) => {
+      state.params.maxDepth = e.target.checked
+        ? Infinity
+        : Number(document.getElementById("slider-max-depth").value);
+      syncControlUI();
+      rebuildAndRender();
+    });
+
+    document.getElementById("slider-min-split").addEventListener("input", (e) => {
+      state.params.minSamplesSplit = Number(e.target.value);
+      syncControlUI();
+      rebuildAndRender();
+    });
+
+    document.getElementById("slider-min-leaf").addEventListener("input", (e) => {
+      state.params.minSamplesLeaf = Number(e.target.value);
+      syncControlUI();
+      rebuildAndRender();
+    });
+
+    document.getElementById("slider-max-leaves").addEventListener("input", (e) => {
+      state.params.maxLeafNodes = Number(e.target.value);
+      syncControlUI();
+      rebuildAndRender();
+    });
+    document.getElementById("max-leaves-unlimited").addEventListener("change", (e) => {
+      state.params.maxLeafNodes = e.target.checked
+        ? Infinity
+        : Number(document.getElementById("slider-max-leaves").value);
+      syncControlUI();
+      rebuildAndRender();
+    });
+
+    // Zoom controls
+    document.getElementById("zoom-in-btn").addEventListener("click", () => {
+      state.zoom = Math.min(2.2, +(state.zoom + 0.2).toFixed(2));
+      renderTreeSvg();
+    });
+    document.getElementById("zoom-out-btn").addEventListener("click", () => {
+      state.zoom = Math.max(0.6, +(state.zoom - 0.2).toFixed(2));
+      renderTreeSvg();
+    });
+    document.getElementById("zoom-fit-btn").addEventListener("click", () => {
+      state.zoom = 1;
+      renderTreeSvg();
+    });
+
+    // Theme switcher
+    function setTheme(mode) {
+      const isDark = mode === "dark";
+      document.body.classList.toggle("theme-dark", isDark);
+      document.body.classList.toggle("theme-light", !isDark);
+
+      const lightBtn = document.getElementById("theme-light-btn");
+      const darkBtn = document.getElementById("theme-dark-btn");
+      lightBtn.className = `text-xs px-2.5 py-1 rounded-md font-medium transition-colors cursor-pointer ${
+        !isDark ? "bg-blue-600 text-white shadow-sm" : "text-[var(--ui-muted)] hover:text-[var(--ui-text)]"
+      }`;
+      darkBtn.className = `text-xs px-2.5 py-1 rounded-md font-medium transition-colors cursor-pointer ${
+        isDark ? "bg-blue-600 text-white shadow-sm" : "text-[var(--ui-muted)] hover:text-[var(--ui-text)]"
+      }`;
+    }
+
+    document.getElementById("theme-light-btn").addEventListener("click", () => setTheme("light"));
+    document.getElementById("theme-dark-btn").addEventListener("click", () => setTheme("dark"));
+
+    window.addEventListener("resize", () => {
+      renderTreeSvg();
+    });
+
+    // Initialize
+    setTheme("light");
+    syncControlUI();
+    loadDataset("exam");
+  </script>
+</body>
+</html>
