@@ -1,6 +1,6 @@
 # Decision Tree Hyperparameters Explorer
 
-**Live Demo:** https://basanttttt.github.io/decision-tree-visualizer/
+**Live Demo:** https://basanttttt.github.io/decision-tree-explorer/
 
 An interactive, math-free visualization built to teach how Decision Tree stopping rules shape tree growth, accuracy, and overfitting.
 
